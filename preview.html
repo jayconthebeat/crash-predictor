@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+<meta charset="UTF-8">
+<title>Crash Predictor PRO</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+background:#0a0a0a;
+color:white;
+font-family:Arial;
+text-align:center;
+}
+
+h1{
+color:#ff2d2d;
+}
+
+.container{
+width:1200px;
+margin:auto;
+}
+
+.panel{
+background:#1b1b1b;
+padding:20px;
+margin-top:20px;
+border-radius:10px;
+}
+
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr 1fr;
+gap:20px;
+}
+
+.result{
+font-size:70px;
+color:#00ff9c;
+}
+
+button{
+background:#ff2d2d;
+border:none;
+padding:12px 25px;
+font-size:18px;
+color:white;
+border-radius:6px;
+cursor:pointer;
+}
+
+button:hover{
+background:#ff5050;
+}
+
+.stat{
+font-size:20px;
+margin:5px;
+}
+
+.signal{
+font-size:24px;
+margin-top:10px;
+}
+
+.history{
+height:200px;
+overflow:auto;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Crash Analyzer PRO</h1>
+
+<div class="container">
+
+<div class="panel">
+
+<div class="result" id="result">x1.00</div>
+
+<button onclick="play()">Nueva ronda</button>
+<button onclick="simulate()">Simular 1000 rondas</button>
+
+<div class="signal" id="signal">
+Esperando datos
+</div>
+
+</div>
+
+<div class="grid">
+
+<div class="panel">
+
+<h2>Estadísticas</h2>
+
+<div class="stat" id="avg">Promedio: 0</div>
+<div class="stat" id="max">Máximo: 0</div>
+<div class="stat" id="min">Mínimo: 0</div>
+<div class="stat" id="vol">Volatilidad: 0</div>
+
+</div>
+
+<div class="panel">
+
+<h2>Detección de rachas</h2>
+
+<div class="stat" id="lowStreak">
+Racha baja: 0
+</div>
+
+<div class="stat" id="highHits">
+Multiplicadores >10: 0
+</div>
+
+</div>
+
+<div class="panel">
+
+<h2>Predicción</h2>
+
+<div class="stat" id="moving">
+Media móvil: 0
+</div>
+
+<div class="stat" id="risk">
+Nivel de riesgo: -
+</div>
+
+</div>
+
+</div>
+
+<div class="panel">
+
+<h2>Historial</h2>
+
+<ul id="history" class="history"></ul>
+
+</div>
+
+<div class="panel">
+
+<h2>Gráfico</h2>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+</div>
+
+<script>
+
+let history=[];
+let lowStreak=0;
+let highHits=0;
+
+const ctx=document.getElementById("chart");
+
+const chart=new Chart(ctx,{
+type:'line',
+data:{
+labels:[],
+datasets:[{
+label:'Multiplicador',
+data:[],
+borderColor:'lime',
+tension:0.3
+}]
+}
+});
+
+function generateCrash(){
+
+let r=Math.random();
+
+if(r<0.5) return Math.random()*2+1;
+if(r<0.8) return Math.random()*5+2;
+return Math.random()*20+5;
+
+}
+
+function play(){
+
+let value=generateCrash();
+
+update(value);
+
+}
+
+function simulate(){
+
+for(let i=0;i<1000;i++){
+
+let value=generateCrash();
+update(value,false);
+
+}
+
+chart.update();
+
+updateStats();
+
+}
+
+function update(value,updateChart=true){
+
+history.push(value);
+
+document.getElementById("result").innerText="x"+value.toFixed(2);
+
+let li=document.createElement("li");
+li.innerText="x"+value.toFixed(2);
+document.getElementById("history").prepend(li);
+
+if(updateChart){
+
+chart.data.labels.push(history.length);
+chart.data.datasets[0].data.push(value);
+chart.update();
+
+}
+
+if(value<2) lowStreak++;
+else lowStreak=0;
+
+if(value>10) highHits++;
+
+updateStats();
+
+}
+
+function updateStats(){
+
+if(history.length<5) return;
+
+let sum=history.reduce((a,b)=>a+b,0);
+let avg=sum/history.length;
+
+let max=Math.max(...history);
+let min=Math.min(...history);
+
+let variance=history.reduce((a,b)=>a+(b-avg)**2,0)/history.length;
+let vol=Math.sqrt(variance);
+
+document.getElementById("avg").innerText="Promedio: "+avg.toFixed(2);
+document.getElementById("max").innerText="Máximo: "+max.toFixed(2);
+document.getElementById("min").innerText="Mínimo: "+min.toFixed(2);
+document.getElementById("vol").innerText="Volatilidad: "+vol.toFixed(2);
+
+document.getElementById("lowStreak").innerText="Racha baja: "+lowStreak;
+document.getElementById("highHits").innerText="Multiplicadores >10: "+highHits;
+
+movingAverage();
+
+}
+
+function movingAverage(){
+
+let last=history.slice(-10);
+
+let sum=last.reduce((a,b)=>a+b,0);
+
+let avg=sum/last.length;
+
+document.getElementById("moving").innerText="Media móvil: "+avg.toFixed(2);
+
+risk(avg);
+
+}
+
+function risk(avg){
+
+let text="";
+
+if(avg<2){
+text="ALTO";
+document.getElementById("signal").innerText="⚠️ Retirar rápido";
+}
+
+else if(avg<4){
+text="MEDIO";
+document.getElementById("signal").innerText="⚡ Apostar corto";
+}
+
+else{
+text="BAJO";
+document.getElementById("signal").innerText="🔥 Buscar multiplicador alto";
+}
+
+document.getElementById("risk").innerText="Nivel de riesgo: "+text;
+
+}
+
+</script>
+
+</body>
+
+</html>
